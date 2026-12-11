@@ -87,7 +87,7 @@ async function setup(t, mode = "", adapterEnv = {}) {
   };
 }
 
-test("Luna/max is explicit; real responses confirm it; logs contain only metadata", async t => {
+test("new jobs request Sol with max reasoning and confirm the effective settings", async t => {
   const h = await setup(t);
   const response = await h.call({});
   assert.equal(response.isError, undefined);
@@ -96,12 +96,12 @@ test("Luna/max is explicit; real responses confirm it; logs contain only metadat
   const trace = await h.trace();
   const start = trace.find(x => x.method === "thread/start").params;
   const turn = trace.find(x => x.method === "turn/start").params;
-  assert.equal(start.model, "gpt-6-luna");
+  assert.equal(start.model, "gpt-6.2-sol");
   assert.equal(start.serviceTier, "priority");
   assert.equal(start.config.model_reasoning_effort, "max");
   assert.equal(start.permissions, "local-codex-tunnel");
   assert.equal(start.approvalPolicy, "never");
-  assert.equal(turn.model, "gpt-6-luna");
+  assert.equal(turn.model, "gpt-6.2-sol");
   assert.equal(turn.serviceTier, "priority");
   assert.equal(turn.effort, "max");
   assert.equal(turn.permissions, "local-codex-tunnel");
@@ -112,7 +112,7 @@ test("Luna/max is explicit; real responses confirm it; logs contain only metadat
   const requested = logs.find(x => x.event === "settings_requested");
   assert.equal(requested.settingsStatus, "requested");
   const confirmed = logs.find(x => x.event === "settings_confirmed");
-  assert.equal(confirmed.model, "gpt-6-luna");
+  assert.equal(confirmed.model, "gpt-6.2-sol");
   assert.equal(confirmed.reasoningEffort, "max");
   assert.equal(confirmed.settingsStatus, "confirmed");
   const completed = logs.at(-1);
@@ -125,8 +125,10 @@ test("Luna/max is explicit; real responses confirm it; logs contain only metadat
   assert.doesNotMatch(JSON.stringify(logs), /SECRET/);
 });
 
-test("default ceiling allows Luna through max and rejects higher model selections", async t => {
-  const h = await setup(t);
+test("an explicit Luna ceiling retains the Luna default and rejects higher model selections", async t => {
+  const h = await setup(t, "", { LOCAL_CODEX_MODEL_CEILING: "luna" });
+  const defaultJob = await h.call({});
+  assert.equal(defaultJob.structuredContent.model, "gpt-6-luna");
   for (const reasoningEffort of ["low", "medium", "high", "xhigh", "max"]) {
     const response = await h.call({ model: "luna", reasoningEffort });
     assert.equal(response.isError, undefined);
@@ -156,7 +158,8 @@ test("configured ceilings allow selections up to the configured model and effort
   for (const [model, expected, reasoningEffort] of [
     ["luna", "gpt-6-luna", "max"],
     ["terra", "gpt-5.6-terra", "high"],
-    ["sol", "gpt-5.6-sol", "max"],
+    ["sol", "gpt-6.2-sol", "max"],
+    ["gpt-5.6-sol", "gpt-5.6-sol", "high"],
   ]) {
     const response = await h.call({ model, reasoningEffort });
     assert.equal(response.isError, undefined);
@@ -206,7 +209,7 @@ test("reply overrides within a raised ceiling persist through app-server and ada
   await h.call({ threadId, reasoningEffort: "low" }, "codex-reply");
   await h.call({ threadId, model: "sol" }, "codex-reply");
   turn = (await h.trace()).filter(x => x.method === "turn/start").at(-1).params;
-  assert.equal(turn.model, "gpt-5.6-sol");
+  assert.equal(turn.model, "gpt-6.2-sol");
   assert.equal(turn.effort, "low");
 });
 
@@ -230,7 +233,7 @@ test("network opt-in and reply inheritance persist through adapter restarts", as
 });
 
 test("legacy threads above the ceiling cannot bypass policy and can switch back explicitly", async t => {
-  const h = await setup(t);
+  const h = await setup(t, "", { LOCAL_CODEX_MODEL_CEILING: "luna" });
   await h.stop();
   await writeFile(h.stateFile, JSON.stringify({ threadIds: ["legacy-thread"] }));
   await writeFile(h.mockState, JSON.stringify({ "legacy-thread": { id: "legacy-thread", model: "gpt-5.6-sol", reasoningEffort: "high" } }));
@@ -278,7 +281,7 @@ for (const mode of ["timeout", "exit", "turn-error"]) {
     assert.equal((await h.call({})).isError, true);
     const logs = await h.logs();
     assert.equal(logs.at(-1).event, mode === "timeout" ? "job_timed_out" : "job_failed");
-    assert.equal(logs.at(-1).model, "gpt-6-luna");
+    assert.equal(logs.at(-1).model, "gpt-6.2-sol");
     assert.equal(logs.at(-1).reasoningEffort, "max");
     assert.doesNotMatch(JSON.stringify(logs), /SECRET/);
   });

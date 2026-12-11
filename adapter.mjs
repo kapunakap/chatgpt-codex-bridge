@@ -37,16 +37,19 @@ const WORKTREE_RETENTION = Number(process.env.LOCAL_CODEX_WORKTREE_RETENTION || 
 const WORKTREE_GIT_TIMEOUT_MS = Number(process.env.LOCAL_CODEX_WORKTREE_GIT_TIMEOUT_MS || "30000");
 const WORKTREE_PRUNE_BATCH_SIZE = Number(process.env.LOCAL_CODEX_WORKTREE_PRUNE_BATCH_SIZE || "4");
 const VERSION = "3.6.5";
+const LUNA_MODEL = "gpt-6-luna";
+const SOL_MODEL = "gpt-6.2-sol";
 const MODEL_ALIASES = new Map([
-  ["luna", "gpt-6-luna"], ["terra", "gpt-5.6-terra"], ["sol", "gpt-5.6-sol"], ["astra", "gpt-6-astra"],
+  ["luna", LUNA_MODEL], ["terra", "gpt-5.6-terra"], ["sol", SOL_MODEL], ["astra", "gpt-6-astra"],
 ]);
-const MODEL_TIERS = ["gpt-6-luna", "gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-astra"];
+const MODEL_TIERS = [LUNA_MODEL, "gpt-5.6-terra", SOL_MODEL, "gpt-6-astra"];
 const MODEL_TIER_RANKS = new Map([
   ...MODEL_TIERS.map((model, rank) => [model, rank]),
   ["gpt-5.6-luna", 0], // Legacy Luna threads remain at the Luna policy tier when still supported upstream.
+  ["gpt-5.6-sol", 2], // Preserve the rank for saved Sol threads when the catalog still offers this model.
 ]);
 const REASONING_TIERS = ["none", "low", "medium", "high", "xhigh", "max", "ultra"];
-const rawModelCeiling = process.env.LOCAL_CODEX_MODEL_CEILING || "luna";
+const rawModelCeiling = process.env.LOCAL_CODEX_MODEL_CEILING || "sol";
 const MODEL_CEILING = MODEL_ALIASES.get(rawModelCeiling) || rawModelCeiling;
 const REASONING_CEILING = process.env.LOCAL_CODEX_REASONING_CEILING || "max";
 if (!MODEL_TIER_RANKS.has(MODEL_CEILING)) {
@@ -56,13 +59,13 @@ if (!REASONING_TIERS.includes(REASONING_CEILING)) {
   throw new Error(`LOCAL_CODEX_REASONING_CEILING must be one of ${REASONING_TIERS.join(", ")}`);
 }
 const DEFAULT_SETTINGS = {
-  model: "gpt-6-luna",
+  model: MODEL_TIER_RANKS.get(MODEL_CEILING) >= MODEL_TIER_RANKS.get(SOL_MODEL) ? SOL_MODEL : LUNA_MODEL,
   reasoningEffort: REASONING_TIERS[Math.min(REASONING_TIERS.indexOf("max"), REASONING_TIERS.indexOf(REASONING_CEILING))],
 };
 const selectionProperties = {
   model: {
     type: "string", minLength: 1, maxLength: 200,
-    description: "Codex model ID or alias luna, terra, sol, astra. New threads default to gpt-6-luna; selections above the configured local model ceiling fail without fallback; replies keep the thread model when omitted if it remains within policy.",
+    description: "Codex model ID or alias luna, terra, sol, astra. New threads default to " + DEFAULT_SETTINGS.model + "; selections above the configured local model ceiling fail without fallback; replies keep the thread model when omitted if it remains within policy.",
   },
   reasoningEffort: {
     type: "string", minLength: 1, maxLength: 32,

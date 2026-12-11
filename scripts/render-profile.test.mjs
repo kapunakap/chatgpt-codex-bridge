@@ -77,11 +77,11 @@ test("approval mode defaults to off in launcher, installer, and example config",
   assert.match(example, /^LOCAL_CODEX_MAX_CONCURRENCY=10$/m);
   assert.match(installer, /LOCAL_CODEX_POLL_LEASE_MS=%q\\n' "90000"/);
   assert.match(example, /^LOCAL_CODEX_POLL_LEASE_MS=90000$/m);
-  assert.match(launcher, /LOCAL_CODEX_MODEL_CEILING=.*:-luna/);
+  assert.match(launcher, /LOCAL_CODEX_MODEL_CEILING=.*:-sol/);
   assert.match(launcher, /LOCAL_CODEX_REASONING_CEILING=.*:-max/);
-  assert.match(installer, /LOCAL_CODEX_MODEL_CEILING=%q\\n' "luna"/);
+  assert.match(installer, /LOCAL_CODEX_MODEL_CEILING=%q\\n' "sol"/);
   assert.match(installer, /LOCAL_CODEX_REASONING_CEILING=%q\\n' "max"/);
-  assert.match(example, /^LOCAL_CODEX_MODEL_CEILING=luna$/m);
+  assert.match(example, /^LOCAL_CODEX_MODEL_CEILING=sol$/m);
   assert.match(example, /^LOCAL_CODEX_REASONING_CEILING=max$/m);
   assert.match(installer, /LOCAL_CODEX_WORKTREE_RETENTION=%q/);
   assert.match(example, /^LOCAL_CODEX_WORKTREE_RETENTION=15$/m);
